@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f17" />
+    <title>Buzz Relay</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header class="head">
+        <h1>Buzz Relay</h1>
+        <div class="status">
+          <span id="state-dot" class="dot"></span>
+          <span id="state-text">Connecting…</span>
+        </div>
+        <div id="device-text" class="device">Device not seen yet</div>
+      </header>
+
+      <section class="controls">
+        <button id="btn-buzz" class="btn btn-buzz">Buzz</button>
+        <div class="row">
+          <button id="btn-on" class="btn btn-on">On</button>
+          <button id="btn-off" class="btn btn-off">Off</button>
+        </div>
+      </section>
+
+      <section class="pulse-wrap">
+        <label for="pulse">Buzz duration <span id="pulse-val">500 ms</span></label>
+        <input id="pulse" type="range" min="100" max="5000" step="100" value="500" />
+      </section>
+
+      <pre id="log" class="log" aria-live="polite"></pre>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

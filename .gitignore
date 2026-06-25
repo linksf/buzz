@@ -1,0 +1,18 @@
+# Firmware secrets (WiFi credentials)
+firmware/include/secrets.h
+
+# PlatformIO build artifacts
+firmware/.pio/
+.pio/
+firmware/.venv/
+firmware/compile_commands.json
+firmware/.cache/
+
+# Node / Firebase
+node_modules/
+.firebase/
+firebase-debug.log*
+*-debug.log
+
+# OS
+.DS_Store

@@ -1,0 +1,13 @@
+# PlatformIO uses xtensa-esp32s3-elf-g++ flags that clangd/clang does not
+# understand. Strip GCC-only flags so the editor can parse Arduino headers.
+CompileFlags:
+  Remove:
+    - -mlongcalls
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -fno-jump-tables
+    - -freorder-blocks
+    - -fstack-protector
+  Add:
+    - -Wno-unknown-warning-option
+    - -Wno-unused-command-line-argument
