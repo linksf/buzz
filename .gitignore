@@ -1,5 +1,6 @@
 # Firmware secrets (WiFi credentials)
 firmware/include/secrets.h
+firmware/src/secrets.h
 
 # PlatformIO build artifacts
 firmware/.pio/
@@ -10,6 +11,7 @@ firmware/.cache/
 
 # Node / Firebase
 node_modules/
+functions/node_modules/
 .firebase/
 firebase-debug.log*
 *-debug.log

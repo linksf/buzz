@@ -1,0 +1,8 @@
+{
+  "name": "buzz-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test public/slide-to-buzz.test.js"
+  }
+}

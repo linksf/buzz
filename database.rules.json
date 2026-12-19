@@ -1,6 +1,47 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true
+    ".read": false,
+    ".write": false,
+    "relay": {
+      ".read": true,
+      "seen_at": {
+        ".write": true
+      },
+      "energized": {
+        ".write": true,
+        ".validate": "newData.isBoolean()"
+      },
+      "phase": {
+        ".write": true,
+        ".validate": "newData.isString() && (newData.val() === 'idle' || newData.val() === 'pulse' || newData.val() === 'cooldown')"
+      },
+      "remaining_ms": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+      },
+      "max_on_ms": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+      },
+      "period_ms": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000"
+      },
+      "on": {
+        ".write": "auth != null && auth.token.approved === true",
+        ".validate": "newData.isBoolean() && newData.val() === false"
+      },
+      "trigger": {
+        ".write": "auth != null && auth.token.approved === true",
+        ".validate": "newData.isNumber()"
+      },
+      "pulse_ms": {
+        ".write": "auth != null && auth.token.approved === true",
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2000"
+      },
+      "trigger_at": {
+        ".write": "auth != null && auth.token.approved === true"
+      }
+    }
   }
 }

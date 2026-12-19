@@ -9,30 +9,123 @@
   </head>
   <body>
     <main class="card">
-      <header class="head">
-        <h1>Buzz Relay</h1>
-        <div class="status">
-          <span id="state-dot" class="dot"></span>
-          <span id="state-text">Connecting…</span>
-        </div>
-        <div id="device-text" class="device">Device not seen yet</div>
-      </header>
+      <!-- Auth gate -->
+      <section id="view-gate" class="view hidden">
+        <header class="head">
+          <h1>Buzz Relay</h1>
+          <p class="lede">Sign in for access, or enter a one-time PIN.</p>
+        </header>
 
-      <section class="controls">
-        <button id="btn-buzz" class="btn btn-buzz">Buzz</button>
-        <div class="row">
-          <button id="btn-on" class="btn btn-on">On</button>
-          <button id="btn-off" class="btn btn-off">Off</button>
+        <div class="auth-tabs">
+          <button type="button" class="tab is-active" data-auth-mode="signin">Log in</button>
+          <button type="button" class="tab" data-auth-mode="signup">Sign up</button>
         </div>
+
+        <form id="auth-form" class="auth-form">
+          <label>
+            Email
+            <input id="auth-email" type="email" autocomplete="email" required />
+          </label>
+          <label>
+            Password
+            <input id="auth-password" type="password" autocomplete="current-password" required minlength="6" />
+          </label>
+          <button type="submit" id="auth-submit" class="btn btn-accent">Log in</button>
+        </form>
+
+        <button type="button" id="btn-google" class="btn btn-google">Continue with Google</button>
+        <button type="button" id="btn-enter-pin" class="btn">Enter PIN</button>
+        <p id="auth-error" class="error" role="alert" hidden></p>
       </section>
 
-      <section class="pulse-wrap">
-        <label for="pulse">Buzz duration <span id="pulse-val">500 ms</span></label>
-        <input id="pulse" type="range" min="100" max="5000" step="100" value="500" />
+      <!-- Pending / denied -->
+      <section id="view-waiting" class="view hidden">
+        <header class="head">
+          <h1>Buzz Relay</h1>
+          <p id="waiting-title" class="lede">Waiting for approval</p>
+        </header>
+        <p id="waiting-body" class="note">
+          Ask the admin for account access or a one-time PIN.
+        </p>
+        <p id="waiting-email" class="muted-line"></p>
+        <button type="button" id="btn-waiting-pin" class="btn btn-buzz">Enter PIN</button>
+        <button type="button" id="btn-refresh-status" class="btn">Refresh status</button>
+        <button type="button" id="btn-waiting-signout" class="btn btn-ghost">Sign out</button>
       </section>
 
-      <pre id="log" class="log" aria-live="polite"></pre>
+      <!-- Approved controls -->
+      <section id="view-controls" class="view hidden">
+        <header class="head">
+          <div class="head-row">
+            <h1>Buzz Relay</h1>
+            <div class="head-actions">
+              <a id="link-admin" class="text-link hidden" href="./admin.html">Admin</a>
+              <button type="button" id="btn-signout" class="text-link btn-link">Sign out</button>
+            </div>
+          </div>
+          <div class="status">
+            <span id="state-dot" class="dot"></span>
+            <span id="state-text">Connecting…</span>
+          </div>
+          <div id="device-text" class="device">Device not seen yet</div>
+        </header>
+
+        <section class="controls">
+          <p id="buzz-status" class="buzz-status" aria-live="polite">Slide to buzz</p>
+          <div
+            id="slide-to-buzz"
+            class="slide"
+            role="slider"
+            tabindex="0"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="Slide to the end and hold to charge, then release. Use the Right Arrow to reach the end, then hold Enter or Space and release to buzz."
+            aria-describedby="power-help"
+            aria-label="Slide to buzz"
+          >
+            <div class="slide-track" id="slide-track">
+              <div class="slide-fill" id="slide-fill"></div>
+              <div class="slide-handle" id="slide-handle" aria-hidden="true">››</div>
+            </div>
+            <span class="slide-label" id="slide-label">slide to buzz</span>
+          </div>
+          <p id="power-count" class="power-count" aria-hidden="true">Slide to the end, then hold to power up (max 2 seconds).</p>
+          <span id="power-announcement" class="sr-only" aria-live="polite"></span>
+          <p id="power-help" class="power-help">Hold at the end to charge, release to buzz. With the slider focused, hold the Right Arrow until it reaches the end. Then hold Enter or Space and release to buzz. Escape cancels.</p>
+        </section>
+
+        <pre id="log" class="log" aria-live="polite"></pre>
+      </section>
     </main>
+
+    <!-- PIN pad overlay -->
+    <div id="pin-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Enter PIN">
+      <div class="card pin-card">
+        <header class="head">
+          <div class="head-row">
+            <h1>Enter PIN</h1>
+            <button type="button" id="btn-pin-close" class="text-link btn-link">Close</button>
+          </div>
+        </header>
+        <div id="pin-display" class="pin-display" aria-live="polite"></div>
+        <div class="pin-pad" id="pin-pad">
+          <button type="button" class="btn pin-key" data-digit="1">1</button>
+          <button type="button" class="btn pin-key" data-digit="2">2</button>
+          <button type="button" class="btn pin-key" data-digit="3">3</button>
+          <button type="button" class="btn pin-key" data-digit="4">4</button>
+          <button type="button" class="btn pin-key" data-digit="5">5</button>
+          <button type="button" class="btn pin-key" data-digit="6">6</button>
+          <button type="button" class="btn pin-key" data-digit="7">7</button>
+          <button type="button" class="btn pin-key" data-digit="8">8</button>
+          <button type="button" class="btn pin-key" data-digit="9">9</button>
+          <button type="button" id="btn-pin-restart" class="btn pin-key pin-action">Restart</button>
+          <button type="button" class="btn pin-key" data-digit="0">0</button>
+          <button type="button" id="btn-pin-buzz" class="btn pin-key pin-buzz" disabled>Buzz</button>
+        </div>
+        <p id="pin-error" class="error" role="alert" hidden></p>
+      </div>
+    </div>
 
     <script type="module" src="./app.js"></script>
   </body>

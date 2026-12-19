@@ -6,7 +6,10 @@ over HTTPS and drives the relay. Because the device only makes **outbound**
 HTTPS requests, there is no port forwarding, static IP, or firewall change.
 
 ```
-You (any network) ──> Website (Firebase Hosting) ──> Realtime Database
+You (any network) ──> Website (Firebase Hosting) ──> Auth / PIN
+                              │
+                              ├─ approved users ──> Realtime Database /relay
+                              └─ PIN pad ──> Cloud Function ──> /relay
                                                           ^
                                 ESP32-S3 polls /relay.json │  (every ~1s)
                                                           │
@@ -15,31 +18,54 @@ You (any network) ──> Website (Firebase Hosting) ──> Realtime Database
 
 - Firebase project: `buzz-relay`
 - Database URL: `https://buzz-relay-default-rtdb.firebaseio.com`
+- Hosting: `https://buzz-relay.web.app`
+- Admin console: `https://buzz-relay.web.app/admin.html`
 - Web config: [`public/firebase-config.js`](public/firebase-config.js)
 
-> Security note: this prototype uses open database rules
-> ([`database.rules.json`](database.rules.json)), so anyone who knows the
-> database URL can flip the relay. Fine for testing. See "Hardening" below
-> before using it for anything that matters.
+## Access control
+
+Strangers with the link **cannot** trigger the relay. There are two ways in:
+
+### 1. Approved account
+
+1. Sign up with email/password or Google on the home page.
+2. New accounts start as **pending**.
+3. Admin (`shanepalan@gmail.com`) opens `/admin.html` and **Grant**s or **Deny**s.
+4. Approved users get the full controls (Buzz, On, Off, duration).
+5. Pending/denied users see a waiting message and can still use a PIN.
+
+### 2. One-time PIN
+
+1. Admin creates a 4–6 digit PIN in `/admin.html` (default TTL **24 hours**, overridable).
+2. PIN plaintext is shown **once**; only a hash is stored in Firestore.
+3. Anyone can open **Enter PIN**, type digits, and tap **Buzz**.
+4. A matching unexpired PIN triggers the relay and is **deleted**.
+5. Wrong/expired PIN silently clears the pad (same as **Restart**).
 
 ## Data model (Realtime Database)
 
 ```json
 {
   "relay": {
-    "on": false,        // persistent ON/OFF state
-    "trigger": 0,       // changes (ms timestamp) -> momentary "buzz" pulse
-    "pulse_ms": 500,    // pulse duration used by the next buzz
-    "seen_at": 0        // device heartbeat (server timestamp), written by firmware
+    "on": false,
+    "trigger": 0,
+    "pulse_ms": 2000,
+    "seen_at": 0
   }
 }
 ```
 
-- **On / Off** buttons set `relay/on`.
-- **Buzz** sets `relay/trigger` to `Date.now()` and `pulse_ms`; the device pulses
-  the relay once for `pulse_ms`, then returns to the previous on/off state.
-- The firmware writes `relay/seen_at` every poll so the page can show
-  "Device online".
+`/relay` is **publicly readable** so the ESP32 can poll without Auth. Writes to
+`on` / `trigger` / `pulse_ms` / `trigger_at` require an approved Auth token.
+`seen_at` remains writable without Auth (device heartbeat). PIN buzzes are
+written by Cloud Functions via the Admin SDK.
+
+Firestore holds `users/{uid}` (admin approval UI), `pins/{id}` (hashed
+one-time codes; no client access), and `buzzLogs/{id}` (admin-only audit of
+each buzz: time, account or PIN, pulse duration).
+
+Approved **Buzz** and PIN redeem both go through Cloud Functions so every
+pulse is logged. On/Off still write Realtime Database directly (no log row).
 
 ## Hardware
 
@@ -61,12 +87,7 @@ Connect the device you want to switch to the relay's output terminals:
   is energized.
 
 The relay GPIO and polarity are configured at the top of
-[`firmware/src/main.cpp`](firmware/src/main.cpp):
-
-```cpp
-static const int RELAY_PIN = 10;
-static const bool RELAY_ACTIVE_LOW = true; // set false if your module is active-high
-```
+[`firmware/src/main.cpp`](firmware/src/main.cpp).
 
 > WARNING: If you switch mains voltage (120/230V AC), that is dangerous. Use a
 > properly rated and enclosed relay, and only do so if you are qualified. For
@@ -74,87 +95,110 @@ static const bool RELAY_ACTIVE_LOW = true; // set false if your module is active
 
 ## Firmware setup (PlatformIO)
 
-1. Install PlatformIO:
-   - VS Code: install the "PlatformIO IDE" extension, or
-   - CLI: `pip install platformio` (then use `pio`).
-2. Configure WiFi: edit [`firmware/include/secrets.h`](firmware/include/secrets.h)
-   (gitignored) and set `WIFI_SSID` and `WIFI_PASSWORD`. `RTDB_HOST` is already
-   set to this project's database.
-3. Build and flash (board connected over USB):
+1. Install PlatformIO (`pip`/venv or the VS Code extension).
+2. Copy [`firmware/include/secrets.example.h`](firmware/include/secrets.example.h)
+   to `firmware/src/secrets.h` (or `firmware/include/secrets.h`) and set WiFi
+   credentials. `RTDB_HOST` is already set for this project.
+3. Build and flash:
 
    ```bash
    cd firmware
-   pio run --target upload
-   pio device monitor      # 115200 baud, watch it connect + poll
+   python3 -m venv .venv && .venv/bin/pip install platformio
+   .venv/bin/pio device list
+   .venv/bin/pio run --target upload --upload-port /dev/cu.usbmodemXXXX
+   .venv/bin/pio device monitor --port /dev/cu.usbmodemXXXX
    ```
 
    First build downloads the ESP32 toolchain and may take a few minutes.
+   On macOS the serial port name can change when you replug USB — always check
+   `pio device list` first.
 
-### Arduino IDE alternative
+## Website & backend deploy
 
-- Board: install "esp32 by Espressif Systems", select your ESP32-S3 board.
-- Library: install "ArduinoJson" (v7) via Library Manager.
-- Put `main.cpp`'s contents into a `.ino` sketch and place `secrets.h` next to it.
-
-## Website setup & deploy
-
-The site is static and lives in [`public/`](public/). Firebase config is
-already filled in.
+Requires the Firebase **Blaze** (pay-as-you-go) plan for Cloud Functions.
 
 ```bash
 # from the repo root
-npx -y firebase-tools@latest deploy --only hosting,database
+cd functions && npm install && cd ..
+npx -y firebase-tools@latest login
+npx -y firebase-tools@latest deploy
 ```
 
-- Hosting URL: `https://buzz-relay.web.app`
-- This also publishes the database rules from `database.rules.json`.
+That deploys Hosting, Realtime Database rules, Firestore rules/indexes, Auth
+provider config, and Cloud Functions.
 
-Local preview:
+If `deploy --only auth` fails on OAuth redirect duplicates, enable providers in the
+console instead:
+
+1. [Authentication → Sign-in method](https://console.firebase.google.com/project/buzz-relay/authentication/providers)
+2. Enable **Email/Password** and **Google**
+3. Under Authorized domains, ensure `buzz-relay.web.app` and `localhost` are listed
+
+Upgrade to Blaze (needed once for Functions):
+
+https://console.firebase.google.com/project/buzz-relay/usage/details
+
+Then: `npx -y firebase-tools@latest deploy --only functions`
+
+After Functions + Auth are live:
+
+1. Sign in once as `shanepalan@gmail.com` so `ensureUserProfile` grants admin + approved claims.
+2. Open `https://buzz-relay.web.app/admin.html` to approve users and create PINs.
+
+Local hosting preview (no Functions unless you start emulators):
 
 ```bash
 npx -y firebase-tools@latest emulators:start --only hosting
-# served at http://localhost:5000
 ```
 
 ## End-to-end test
 
-1. Flash the ESP32 and confirm in the serial monitor that it connects to WiFi
-   and prints `GET -> 200` each second.
-2. Open the hosted URL on your phone (try cellular / a different network).
-3. Tap **Buzz** — the relay should click within ~1–2 seconds. Toggle **On/Off**
-   to hold the relay state. The page should show "Device online".
-
-## Hardening (recommended before real use)
-
-The open rules let anyone flip the relay. To lock it down later:
-
-- Enable Firebase Authentication (Anonymous or Email/Password) and require auth
-  in `database.rules.json`:
-
-  ```json
-  { "rules": { "relay": { ".read": "auth != null", ".write": "auth != null" } } }
-  ```
-
-- Add the matching sign-in to the web app, and use authenticated requests from
-  the device (e.g. a service account / custom token, or the Firebase device
-  libraries).
+1. Flash the ESP32 and confirm WiFi + `GET -> 200` in the serial monitor.
+2. Unauthenticated: confirm Buzz/On/Off are not available; a random PIN does not
+   change `/relay`.
+3. Sign up a test user → pending screen → admin Grants → refresh status → full
+   controls work.
+4. Admin creates a PIN → Enter PIN → Buzz → relay clicks; same PIN fails next time.
+5. Page should show "Device online" from `seen_at` heartbeats.
 
 ## Project layout
 
 ```
 .
-├── firebase.json            # Hosting + database rules config
-├── .firebaserc              # Default project: buzz-relay
-├── database.rules.json      # RTDB security rules (open, prototype)
+├── firebase.json
+├── .firebaserc
+├── database.rules.json
+├── firestore.rules
+├── firestore.indexes.json
+├── functions/               # Callable Cloud Functions
+├── docs/superpowers/specs/  # Design notes
 ├── public/                  # Website (Firebase Hosting)
 │   ├── index.html
-│   ├── app.js               # RTDB reads/writes + UI logic
-│   ├── firebase-config.js   # Public web SDK config
+│   ├── admin.html
+│   ├── app.js
+│   ├── admin.js
+│   ├── firebase-config.js
 │   └── styles.css
 └── firmware/                # ESP32-S3 (PlatformIO)
     ├── platformio.ini
-    ├── include/
-    │   ├── secrets.h         # WiFi creds (gitignored)
-    │   └── secrets.example.h
+    ├── include/secrets.example.h
     └── src/main.cpp
 ```
+
+## Charge-to-buzz control
+
+Drag the handle to the endpoint, hold there to power up, then release to request
+one pulse matching the endpoint hold time (1–2000 ms). Leaving the endpoint
+clears the charge. Pointer cancellation, focus loss, and hiding the page cancel
+the gesture. With the slider focused, hold the Right Arrow until it reaches the
+end. Then hold Enter or Space and release to buzz. Escape cancels.
+The firmware clamps requests to 2000 ms and enforces 3000 ms off after every
+pulse. These are user-selected limits; the manufacturer duty rating is unknown.
+The PIN path retains its fixed 400 ms pulse.
+
+Deploying the website does not update the controller. Install the matching
+firmware separately before relying on variable duration. The ESP timer can turn
+off the relay while network calls block, but a firmware/CPU freeze that stops
+the timer task could leave the relay energized. The door/Hall interlock does
+not replace an independent hardware timeout. No solenoid activation is needed
+for the local gesture and relay guard tests.

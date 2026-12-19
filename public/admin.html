@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f17" />
+    <title>Buzz Relay Admin</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="admin-page">
+    <div class="admin-wrap">
+      <header class="card admin-card">
+        <div class="head-row">
+          <h1>Admin</h1>
+          <div class="head-actions">
+            <a class="text-link" href="./">Home</a>
+            <button type="button" id="btn-signout" class="text-link btn-link">Sign out</button>
+          </div>
+        </div>
+        <p class="lede" id="admin-email">Checking access…</p>
+      </header>
+
+      <section class="card admin-card admin-section">
+        <h2>Users</h2>
+        <div class="admin-form">
+          <label>
+            Filter
+            <select id="user-filter">
+              <option value="all">All</option>
+              <option value="pending" selected>Pending</option>
+              <option value="approved">Approved</option>
+              <option value="denied">Denied</option>
+            </select>
+          </label>
+          <button type="button" id="btn-refresh-users" class="btn btn-accent">Refresh</button>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="table" id="users-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="users-body">
+              <tr>
+                <td colspan="3">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="users-error" class="error" hidden></p>
+      </section>
+
+      <section class="card admin-card admin-section">
+        <h2>One-time PINs</h2>
+        <form id="create-pin-form" class="admin-form">
+          <label>
+            PIN (optional, 4–6 digits)
+            <input id="pin-input" type="text" inputmode="numeric" pattern="[0-9]{4,6}" placeholder="Random if empty" maxlength="6" />
+          </label>
+          <label>
+            TTL hours (default 24)
+            <input id="ttl-input" type="number" min="1" max="720" step="1" placeholder="24" />
+          </label>
+          <button type="submit" class="btn btn-buzz" style="flex: 0 0 auto; padding: 12px 18px; font-size: 15px">
+            Create PIN
+          </button>
+        </form>
+        <div id="pin-once" class="pin-once hidden"></div>
+        <div style="overflow-x: auto; margin-top: 12px">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Masked</th>
+                <th>Expires</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="pins-body">
+              <tr>
+                <td colspan="3">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="pins-error" class="error" hidden></p>
+      </section>
+
+      <section class="card admin-card admin-section">
+        <h2>Buzz log</h2>
+        <div class="admin-form">
+          <button type="button" id="btn-refresh-logs" class="btn btn-accent">Refresh</button>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Who / PIN</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="logs-body">
+              <tr>
+                <td colspan="3">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="logs-error" class="error" hidden></p>
+      </section>
+    </div>
+
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>
